@@ -4,8 +4,8 @@
 <key>CFBundleIdentifier</key><string>local.noctra.preview</string>
 <key>CFBundleExecutable</key><string>Noctra</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.6.0</string>
-<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>0.7.0</string>
+<key>CFBundleVersion</key><string>16</string>
 <key>CFBundleIconFile</key><string>Noctra.icns</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSMultipleInstancesProhibited</key><true/>
