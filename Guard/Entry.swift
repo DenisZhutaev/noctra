@@ -52,12 +52,13 @@ func tr(_ key: String) -> String { key }
           ok = await client.end()
           checked = false
         } else {
-          let values = request.split(separator: " ").compactMap { Int($0) }
-          guard checked, values.count == 2, LidGuard.durations.contains(values[0]),
-            [10, 20, 30, 40, 50, 100].contains(values[1]),
-            locked(), let p = Power.read(), p.ac || p.percent > values[1]
+          let values = request.split(separator: " ", omittingEmptySubsequences: false)
+          guard checked, values.count == 2, let minutes = Int(values[0]),
+            let limit = Int(values[1]),
+            LidGuard.durations.contains(minutes),
+            locked(), Power.read()?.permitsLease(limit: limit) == true
           else { break }
-          ok = await client.pulse(minutes: values[0])
+          ok = await client.pulse(minutes: minutes, limit: limit)
         }
         print(ok ? "1" : "0")
         fflush(stdout)
