@@ -6,6 +6,7 @@ import Security
 final class SleepClient: @unchecked Sendable {
   private let child = Process()
   private let queue = DispatchQueue(label: "local.noctra.bridge")
+  private var closed = false
   private var fd: Int32 = -1
   init?() {
     guard Bundle.main.bundleIdentifier == "local.noctra.preview" else { return nil }
@@ -14,6 +15,7 @@ final class SleepClient: @unchecked Sendable {
     child.arguments = ["--client"]
   }
   private func connect() -> Bool {
+    guard !closed else { return false }
     if fd >= 0 { return true }
     guard child.processIdentifier == 0 else { return false }
     var pair = [Int32](repeating: 0, count: 2)
@@ -30,6 +32,7 @@ final class SleepClient: @unchecked Sendable {
       Darwin.close(pair[0])
       return false
     }
+    _ = fcntl(pair[0], F_SETFD, FD_CLOEXEC)
     fd = pair[0]
     return true
   }
@@ -45,6 +48,8 @@ final class SleepClient: @unchecked Sendable {
         var event = pollfd(fd: self.fd, events: Int16(POLLIN), revents: 0)
         let ok =
           poll(&event, 1, 5000) > 0 && Darwin.read(self.fd, &result, 2) == 2 && result == [49, 10]
+        // Never interpret a late response as the next command's acknowledgement.
+        if !ok { self.disconnect() }
         reply.resume(returning: ok)
       }
     }
@@ -53,13 +58,17 @@ final class SleepClient: @unchecked Sendable {
   func ready() async -> Bool { await request("ready") }
   func pulse(minutes: Int, limit: Int) async -> Bool { await request("\(minutes) \(limit)") }
   func end() async -> Bool { await request("end") }
-  func close() {
-    queue.async {
-      if self.fd >= 0 {
-        Darwin.close(self.fd)
-        self.fd = -1
-      }
+  private func disconnect() {
+    closed = true
+    if fd >= 0 {
+      Darwin.close(fd)
+      fd = -1
+    }
+    let process = child
+    queue.asyncAfter(deadline: .now() + 1) {
+      if process.isRunning { kill(process.processIdentifier, SIGKILL) }
     }
   }
+  func close() { queue.async { if !self.closed { self.disconnect() } } }
   deinit { if fd >= 0 { Darwin.close(fd) } }
 }

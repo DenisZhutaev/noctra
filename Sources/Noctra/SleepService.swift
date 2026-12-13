@@ -5,7 +5,7 @@ import ServiceManagement
 let serviceName = "local.noctra.guard"
 @objc(NoctraSleepControl) protocol SleepControl {
   func ready(_ reply: @escaping (Bool) -> Void)
-  func renew(_ minutes: Int, reply: @escaping (Bool) -> Void)
+  func renew(_ minutes: Int, limit: Int, reply: @escaping (Bool) -> Void)
   func end(_ reply: @escaping (Bool) -> Void)
 }
 
@@ -47,7 +47,7 @@ struct MacSwitch: PowerSwitch {
     p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
     p.arguments = ["-a", "disablesleep", disabled ? "1" : "0"]
     do { try p.run() } catch { return }
-    let timeout = DispatchWorkItem { if p.isRunning { p.terminate() } }
+    let timeout = DispatchWorkItem { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
     DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: timeout)
     p.waitUntilExit()
     timeout.cancel()
@@ -63,9 +63,10 @@ final class Lease {
   private var last: TimeInterval = 0
   init(_ power: PowerSwitch) { self.power = power }
   @discardableResult func restore() -> Bool {
+    let held = owner != nil
     if let owner { expired.insert(owner) }
     owner = nil
-    guard power.marked else { return true }
+    guard held || power.marked else { return true }
     if power.state() != "0" { power.set(false) }
     guard power.state() == "0" else { return false }
     power.clear()
@@ -75,7 +76,7 @@ final class Lease {
     guard LidGuard.durations.contains(minutes), !expired.contains(id) else { return false }
     if let owner {
       guard owner == id else { return false }
-      guard valid(now) else {
+      guard power.marked, valid(now) else {
         restore()
         return false
       }
@@ -93,7 +94,7 @@ final class Lease {
     return true
   }
   private func valid(_ now: TimeInterval) -> Bool {
-    now - last < 5 && (deadline.map { now < $0 } ?? true)
+    now >= last && now - last < 5 && (deadline.map { now < $0 } ?? true)
   }
   func watch(_ now: TimeInterval) {
     if owner != nil { if !valid(now) { restore() } } else if power.marked { restore() }
@@ -130,10 +131,10 @@ final class Lease {
             && lease.power.state() == "0")
       }
     }
-    func renew(_ minutes: Int, reply: @escaping (Bool) -> Void) {
+    func renew(_ minutes: Int, limit: Int, reply: @escaping (Bool) -> Void) {
       queue.async {
         guard consoleUser(self.uid),
-          ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+          Power.read()?.permitsLease(limit: limit) == true
         else {
           _ = lease.end(self.id)
           reply(false)
@@ -169,6 +170,16 @@ final class Lease {
     listener.setConnectionCodeSigningRequirement(requirement)
     let delegate = Server()
     listener.delegate = delegate
+    // If even the serial watchdog queue stops responding, launchd restarts
+    // this service. The marker is retained for restoration on next launch.
+    let stall = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
+    stall.setEventHandler { _exit(70) }
+    stall.schedule(deadline: .now() + 30)
+    stall.resume()
+    let heartbeat = DispatchSource.makeTimerSource(queue: queue)
+    heartbeat.setEventHandler { stall.schedule(deadline: .now() + 30) }
+    heartbeat.schedule(deadline: .now() + 10, repeating: 10, leeway: .seconds(1))
+    heartbeat.resume()
     let timer = watchdog
     timer.setEventHandler {
       lease.watch(ProcessInfo.processInfo.systemUptime)
@@ -184,7 +195,9 @@ final class Lease {
     termination.setEventHandler { exit(lease.restore() ? 0 : 1) }
     termination.resume()
     listener.resume()
-    withExtendedLifetime((listener, delegate, timer, termination)) { dispatchMain() }
+    withExtendedLifetime((listener, delegate, timer, termination, stall, heartbeat)) {
+      dispatchMain()
+    }
   }
   private final class Reply: @unchecked Sendable {
     private let lock = NSLock()
@@ -224,7 +237,9 @@ final class Lease {
       }
     }
     func ready() async -> Bool { await request { $0.ready($1) } }
-    func pulse(minutes: Int) async -> Bool { await request { $0.renew(minutes, reply: $1) } }
+    func pulse(minutes: Int, limit: Int) async -> Bool {
+      await request { $0.renew(minutes, limit: limit, reply: $1) }
+    }
     func end() async -> Bool { await request { $0.end($1) } }
   }
 

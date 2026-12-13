@@ -25,6 +25,11 @@ struct Power {
     }
     return nil
   }
+  func permitsLease(limit: Int) -> Bool {
+    [10, 20, 30, 40, 50, 100].contains(limit) && (0...100).contains(percent)
+      && thermal.rawValue < ProcessInfo.ThermalState.serious.rawValue
+      && (ac || percent > limit)
+  }
   var stopReason: String? {
     if thermal.rawValue >= ProcessInfo.ThermalState.serious.rawValue { return tr("Сильный нагрев") }
     return ac ? nil : tr("Нужно питание от сети")

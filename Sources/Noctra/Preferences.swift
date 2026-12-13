@@ -13,7 +13,9 @@ struct Preferences {
     return [10, 20, 30, 40, 50].contains(value) ? value : 20
   }
   var autoLock: Bool { store.object(forKey: "autoLock") as? Bool ?? true }
-  var events: [String] { store.stringArray(forKey: "history") ?? [] }
+  var events: [String] {
+    (store.stringArray(forKey: "history") ?? []).prefix(100).map { String($0.prefix(420)) }
+  }
 }
 extension Power {
   func stopReason(battery: Bool, limit: Int) -> String? {

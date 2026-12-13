@@ -63,6 +63,7 @@ import ServiceManagement
   private var generation = UUID()
   var menuTitle: String {
     if needsRecovery { return tr("Проверь настройки сна") }
+    if !busy && (health.blocked || connectionFailed) { return tr("Запуск недоступен") }
     if !busy { return result == nil ? tr("Таймер выключен") : tr("Сеанс завершён") }
     if ending { return tr("Возвращаю настройки сна") }
     return active
@@ -102,12 +103,19 @@ import ServiceManagement
     guard Bundle.main.bundleIdentifier == "local.noctra.preview" else { return }
     let current = SMAppService.daemon(plistName: serviceName + ".plist").status
     if current != serviceState {
+      health = .unknown
+      checkedAt = nil
       connectionFailed = false
       serviceState = current
       serviceError = nil
-      if serviceReady && startedUI && !configuring && !busy { verifyUpgrade() }
+      if serviceReady && startedUI && !configuring && !busy && !store.bool(forKey: "unfinished") {
+        verifyUpgrade()
+      }
     }
   }
+  @Published var health = Health.unknown
+  @Published var checkedAt: Date?
+  @Published var possibleConflict = false
   @Published var connectionFailed = false
   func verifyUpgrade() {
     guard serviceReady, !needsRecovery else { return }
@@ -116,6 +124,8 @@ import ServiceManagement
   func configureService(remove: Bool = false, repair: Bool = false) {
     guard !busy && !needsRecovery && !configuring else { return }
     serviceError = nil
+    health = .unknown
+    checkedAt = nil
     connectionFailed = false
     if approvalNeeded && !remove {
       SMAppService.openSystemSettingsLoginItems()
@@ -128,16 +138,28 @@ import ServiceManagement
         do {
           if repair && daemon.status == .enabled {
             guard readFlag() == "0" else { return tr("Сон уже отключён") }
-            do { try await daemon.unregister() } catch {
-              try await Task.sleep(nanoseconds: 700_000_000)
-              if daemon.status != .notRegistered && daemon.status != .notFound { throw error }
+            // The registration status can lag behind the completion callback.
+            var removalError: Error?
+            do { try await daemon.unregister() } catch { removalError = error }
+            for _ in 0..<8 {
+              if Health.mayRegister(daemon.status) { break }
+              try await Task.sleep(nanoseconds: 250_000_000)
+            }
+            guard Health.mayRegister(daemon.status) else {
+              if let removalError { throw removalError }
+              return tr("Служба не отвечает")
             }
           }
           if remove {
             try await daemon.unregister()
           } else {
             guard readFlag() == "0" else { return tr("Сон уже отключён") }
-            try daemon.register()
+            do { try daemon.register() } catch {
+              guard repair else { throw error }
+              try await Task.sleep(nanoseconds: 900_000_000)
+              guard Health.mayRegister(daemon.status), readFlag() == "0" else { throw error }
+              try daemon.register()
+            }
             let legacy = SMAppService.daemon(plistName: "local.noctra.sleep.plist")
             if legacy.status == .enabled {
               do { try await legacy.unregister() } catch {
@@ -149,8 +171,8 @@ import ServiceManagement
           return nil
         } catch { return error.localizedDescription }
       }.value
-      configuring = false
       syncService()
+      configuring = false
       if let error, !serviceReady || remove || repair {
         connectionFailed = serviceReady
         serviceError = error
@@ -184,9 +206,7 @@ import ServiceManagement
     sampling = true
     syncService()
     nextSample = Date().addingTimeInterval(active && economy && warning == 0 ? 15 : 5)
-    conflict = NSWorkspace.shared.runningApplications.contains {
-      $0.bundleIdentifier == "app.clamdown"
-    }
+    inspectApps()
     Task {
       let metrics = await Task.detached(priority: .utility) { Readings.read() }.value
       readings = metrics
@@ -222,7 +242,7 @@ import ServiceManagement
       login = SMAppService.mainApp.status == .enabled
     }
     if hideDock { applyDock(true) }
-    if !store.bool(forKey: "unfinished") {
+    if !store.bool(forKey: "unfinished") && checkedAt == nil && !configuring {
       if Bundle.main.bundleURL.path == "/Applications/Noctra.app",
         serviceState == .notRegistered || serviceState == .notFound,
         !store.bool(forKey: "migrationAttempted"),
@@ -237,10 +257,7 @@ import ServiceManagement
     if store.bool(forKey: "unfinished") {
       needsRecovery = true
       record(tr("Предыдущий сеанс прервался. Проверяю настройки сна."))
-      Task {
-        try? await Task.sleep(nanoseconds: 5_000_000_000)
-        recheck()
-      }
+      scheduleRecovery()
     }
   }
   func clearHistory() {
@@ -280,7 +297,13 @@ import ServiceManagement
   private var stopReason: String?
   func startSelected() {
     syncService()
-    guard !busy && serviceReady && !configuring && !needsRecovery && blocker == nil else { return }
+    guard !busy && serviceReady && !configuring && !needsRecovery else { return }
+    power = Power.read()
+    inspectApps()
+    if let blocker {
+      result = blocker
+      return
+    }
     begin()
     if !busy && result == nil { result = status }
   }
@@ -398,7 +421,9 @@ import ServiceManagement
         if self.busy {
           self.tick()
         } else {
-          if self.powerSource == nil { self.power = Power.read() }
+          if self.powerSource == nil || self.homeVisible || self.panelVisible {
+            self.power = Power.read()
+          }
           if self.showTemp || self.homeVisible || self.panelVisible { self.refresh() }
         }
       }
@@ -408,7 +433,8 @@ import ServiceManagement
     self.timer = timer
   }
   func record(_ text: String) {
-    logger.notice("\(text,privacy:.public)")
+    logger.notice("\(text,privacy:.private)")
+    let text = String(text.prefix(384))
     status = text
     log.insert(Date().formatted(date: .numeric, time: .standard) + "   " + text, at: 0)
     log = Array(log.prefix(100))
@@ -451,7 +477,10 @@ import ServiceManagement
       guard closed() == false, flag == "0" else {
         busy = false
         if mode == .schedule { mode = .timer }
-        result = tr("Открой крышку и выключи другие программы управления сном.")
+        if flag != "0" { applyHealth(Health.classify(flag, ready: false)) }
+        result =
+          flag == "0"
+          ? tr("Открой крышку и выключи другие программы управления сном.") : health.label
         record(result!)
         return
       }
@@ -460,6 +489,8 @@ import ServiceManagement
   }
   private func launch(_ id: UUID) {
     guard let client = SleepClient() else {
+      health = .offline
+      connectionFailed = true
       busy = false
       if mode == .schedule { mode = .timer }
       result = tr("Не удалось проверить подпись Noctra.")
@@ -468,7 +499,25 @@ import ServiceManagement
     worker = client
     record(tr("Подключаюсь к службе сна"))
     Task {
-      let available = await client.ready()
+      var client = client
+      var available = await client.ready()
+      if !available, id == generation, busy, !ending {
+        client.close()
+        try? await Task.sleep(nanoseconds: 450_000_000)
+        guard id == generation, busy, !ending else { return }
+        let flag = await sleepFlag()
+        guard id == generation, busy, !ending else { return }
+        if flag != "0" {
+          applyHealth(Health.classify(flag, ready: false))
+          stop(health.label)
+          return
+        }
+        if let retry = SleepClient() {
+          worker = retry
+          client = retry
+          available = await retry.ready()
+        }
+      }
       guard id == generation && busy && !ending else { return }
       guard jobValid else {
         stop(tr("Процесс завершён"))
@@ -478,6 +527,7 @@ import ServiceManagement
         stop(tr("Время истекло"))
         return
       }
+      applyHealth(available ? .ready : .offline)
       guard available else {
         connectionFailed = true
         stop(tr("Нет связи со службой. Подключи её заново."))
@@ -502,7 +552,9 @@ import ServiceManagement
         guard generation == id, busy, !ending else { return }
         countdown = 0
         power = Power.read()
+        inspectApps()
         guard ready else {
+          applyHealth(.offline)
           connectionFailed = true
           return stop(tr("Нет связи со службой. Подключи её заново."))
         }
@@ -534,6 +586,10 @@ import ServiceManagement
     ending = false
     polling = false
     needsRecovery = flag != "0" && flag != "pending"
+    if flag != "pending" {
+      health = .unknown
+      checkedAt = nil
+    }
     if current != nil {
       if interrupted { current?.gaps += 1 }
       finishReport(stopReason ?? tr("Сеанс завершён"))
@@ -544,6 +600,7 @@ import ServiceManagement
       job = nil
     }
     if needsRecovery {
+      scheduleRecovery()
       result = tr(
         "Не удалось подтвердить возврат сна. Проверь настройки перед тем, как убрать Mac.")
       record(result!)
@@ -563,12 +620,25 @@ import ServiceManagement
     }
     record(result!)
   }
-  func recheck() {
+  private func scheduleRecovery() {
+    let run = generation
     Task {
-      if await sleepFlag() == "0" && needsRecovery {
+      for seconds in [1, 2, 4, 8, 15] {
+        try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
+        guard run == generation, needsRecovery else { return }
+        recheck()
+      }
+    }
+  }
+  func recheck() {
+    let run = generation
+    guard needsRecovery else { return }
+    Task {
+      if await sleepFlag() == "0" && needsRecovery && generation == run {
         store.removeObject(forKey: "unfinished")
         needsRecovery = false
         result = tr("Системный сон разрешён.")
+        verifyUpgrade()
         record(result!)
       }
     }
@@ -590,7 +660,7 @@ import ServiceManagement
       let ok = await worker.end()
       worker.close()
       var flag = await sleepFlag()
-      if !ok && flag != "0" {
+      if flag != "0" {
         for _ in 0..<6 {
           try? await Task.sleep(nanoseconds: 1_000_000_000)
           flag = await sleepFlag()
@@ -606,6 +676,7 @@ import ServiceManagement
     if startedScheduleAllowed { checkSchedule(Date()) }
     guard busy && !ending else { return }
     if let last, Date().timeIntervalSince(last) > 4 { return stop(tr("Перерыв в наблюдении")) }
+    if startedUI && !serviceReady { return stop(tr("Служба не подключена")) }
     if !jobValid { return stop(tr("Процесс завершён")) }
     if let cutoff, Date() >= cutoff { return stop(tr("Время истекло")) }
     if conflict { return stop(tr("Запущен ClamDown")) }
@@ -638,6 +709,7 @@ import ServiceManagement
         guard generation == id && busy && !ending else { return }
         polling = false
         guard ok else {
+          applyHealth(.offline)
           stop(tr("Служба не подтвердила сеанс"))
           return
         }

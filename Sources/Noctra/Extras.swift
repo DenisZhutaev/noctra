@@ -101,7 +101,7 @@ struct HistoryView: View {
         Text(tr("События")).tag(true)
       }.labelsHidden().pickerStyle(.segmented).frame(width: 200)
       Spacer()
-      Button(tr("Экспорт событий")) { s.exportLog() }
+      Button(tr("Экспорт диагностики")) { s.exportDiagnostics() }
       Button(tr("Очистить")) { clearing = true }.disabled(s.busy)
         .confirmationDialog(tr("Удалить все записи?"), isPresented: $clearing) {
           Button(tr("Удалить"), role: .destructive) { s.clearHistory() }

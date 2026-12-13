@@ -131,19 +131,6 @@ struct Report: Codable, Identifiable {
     saveReports()
     store.removeObject(forKey: "draft")
   }
-  func checkService() {
-    guard !busy, !configuring else { return }
-    configuring = true
-    Task {
-      let client = SleepClient()
-      let ok = await client?.ready() == true
-      client?.close()
-      connectionFailed = !ok
-      serviceError =
-        ok ? tr("Служба отвечает. Сон разрешён.") : tr("Нет ответа или сон уже отключён.")
-      configuring = false
-    }
-  }
   func checkSchedule(_ now: Date) {
     guard startedScheduleAllowed, scheduled, Daily.minute(now) == fromMinute, fromMinute != toMinute
     else { return }
@@ -168,21 +155,6 @@ struct Report: Codable, Identifiable {
       let msg = "CPU ≥ " + String(warning) + " °C"
       record(msg)
       alert(msg)
-    }
-  }
-  func exportLog() {
-    let panel = NSSavePanel()
-    panel.nameFieldStringValue = "Noctra.txt"
-    panel.begin { [weak self] response in
-      guard let self, response == .OK, let url = panel.url else { return }
-      let text =
-        [
-          "Noctra 0.6.0", ProcessInfo.processInfo.operatingSystemVersionString,
-          "Service \(self.serviceState.rawValue)", "Displays \(self.externalCount)",
-        ] + self.log
-      do {
-        try text.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
-      } catch { self.exportError = error.localizedDescription }
     }
   }
 }

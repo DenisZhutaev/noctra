@@ -19,7 +19,8 @@ struct Bar: View {
   }
   var issue: Bool {
     !s.busy
-      && (s.needsRecovery || !s.serviceReady || s.connectionFailed || s.blocker != nil
+      && (s.needsRecovery || !s.serviceReady || s.connectionFailed || s.health.blocked
+        || s.blocker != nil
         || !s.jobValid)
   }
   var badge: String {
@@ -69,8 +70,11 @@ struct Bar: View {
     if s.connectionFailed {
       return (
         "exclamationmark.triangle", tr("Служба не отвечает"),
-        tr("Сеанс не запущен. Экран останется разблокированным.")
+        s.serviceError ?? tr("Сеанс не запущен. Экран останется разблокированным.")
       )
+    }
+    if !s.busy && s.health.blocked {
+      return ("exclamationmark.triangle", tr("Запуск недоступен"), s.health.label)
     }
     if let why = s.blocker { return ("bolt.slash", tr("Запуск недоступен"), why) }
     if !s.jobValid { return ("clock", tr("Процесс уже завершён"), tr("Выбери длительность")) }
@@ -109,7 +113,9 @@ struct Bar: View {
         disabled: s.configuring
       ) { s.configureService() }
     } else if s.connectionFailed {
-      controls.primary(tr("Проверить связь"), "arrow.clockwise", disabled: s.configuring) {
+      controls.primary(tr("Исправить"), "arrow.clockwise", disabled: s.configuring) { show(3) }
+    } else if s.health.blocked {
+      controls.primary(tr("Проверить снова"), "arrow.clockwise", disabled: s.configuring) {
         s.checkService()
       }
     } else if s.blocker != nil {

@@ -77,7 +77,7 @@ struct Controls: View {
         Text("sudo pmset -a disablesleep 0").font(.body.monospaced()).textSelection(.enabled)
         primary(tr("Обновить статус"), "arrow.clockwise") { s.recheck() }
       } else if s.connectionFailed && s.serviceReady && !s.busy {
-        Text(tr("Нет связи со службой. Подключи её заново.")).font(.headline)
+        Text(tr("Служба не отвечает")).font(.headline)
         if let message = s.serviceError { Text(message).lineLimit(3) }
         Spacer(minLength: 0)
         primary(tr("Переподключить службу"), "arrow.clockwise", disabled: s.configuring) {
@@ -198,6 +198,8 @@ struct Controls: View {
         }
         if !s.jobValid {
           Text(tr("Процесс уже завершён"))
+        } else if s.health.blocked {
+          Label(s.health.label, systemImage: "exclamationmark.triangle")
         } else if let why = s.blocker {
           Label(why, systemImage: "bolt.slash").foregroundStyle(accent)
         } else {
@@ -222,15 +224,21 @@ struct Controls: View {
           ).foregroundStyle(.secondary)
         }
         Spacer(minLength: 0)
-        primary(
-          s.configuring
-            ? tr("Проверяю службу…")
-            : s.mode != .timer
-              ? s.actionLabel
-              : s.unlimited ? tr("Включить без таймера") : tr("Включить на ") + duration, "power",
-          disabled: s.blocker != nil || !s.jobValid || s.configuring
-        ) {
-          s.startSelected()
+        if s.health.blocked {
+          primary(tr("Проверить снова"), "arrow.clockwise", disabled: s.configuring) {
+            s.checkService()
+          }
+        } else {
+          primary(
+            s.configuring
+              ? tr("Проверяю службу…")
+              : s.mode != .timer
+                ? s.actionLabel
+                : s.unlimited ? tr("Включить без таймера") : tr("Включить на ") + duration, "power",
+            disabled: s.blocker != nil || !s.jobValid || s.configuring
+          ) {
+            s.startSelected()
+          }
         }
       }
     }
@@ -314,34 +322,7 @@ struct Dashboard: View {
         UpdateView(s: s)
         if let text = s.notice { Text(text).font(.callout).foregroundStyle(.secondary) }
       } else if s.page == 3 {
-        Label(
-          s.serviceReady
-            ? tr("Служба разрешена")
-            : s.approvalNeeded ? tr("Ожидает разрешения") : tr("Служба не подключена"),
-          systemImage: "lock.shield"
-        ).font(.headline)
-        Text(
-          tr(
-            "Служба временно отключает сон после блокировки экрана. Если связь с Noctra пропадёт, служба вернёт настройку сна."
-          )
-        )
-        Text(
-          tr(
-            "При переустановке приложения или отзыве разрешения macOS может запросить его повторно."
-          )
-        ).foregroundStyle(.secondary)
-        if let error = s.serviceError { Text(error).textSelection(.enabled).font(.callout) }
-        HStack {
-          if s.serviceReady { Button(tr("Проверить связь")) { s.checkService() } }
-          if !s.serviceReady {
-            Button(s.approvalNeeded ? tr("Открыть настройки macOS") : tr("Подключить")) {
-              s.configureService()
-            }
-          }
-          if s.approvalNeeded || s.serviceReady {
-            Button(tr("Отключить службу")) { s.configureService(remove: true) }
-          }
-        }.disabled(s.busy || s.needsRecovery || s.configuring)
+        HealthView(s: s)
       } else if s.page == 2 {
         HStack {
           Text(tr("Профиль"))
@@ -386,7 +367,7 @@ struct Dashboard: View {
       }
       Spacer()
       HStack {
-        Text("Noctra 0.6.0").foregroundStyle(.secondary)
+        Text("Noctra 0.7.0").foregroundStyle(.secondary)
         Spacer()
         Button(tr("Готово")) { s.info = false }.keyboardShortcut(.defaultAction)
       }
@@ -396,7 +377,7 @@ struct Dashboard: View {
 #if DEBUG
   @MainActor func renderScreens() {
     let _ = NSApplication.shared
-    for i in 0...12 {
+    for i in 0...13 {
       let s = Session()
       if i == 6 {
         s.power = Power(ac: true, percent: 85, thermal: .nominal)
@@ -430,7 +411,11 @@ struct Dashboard: View {
         s.busy = true
 
       }
-      if i > 8 { s.page = [0, 4, 2, 1][i - 9] }
+      if i > 8 { s.page = [0, 4, 2, 1, 3][i - 9] }
+      if i == 13 {
+        s.applyHealth(.ready)
+        s.power = Power(ac: true, percent: 87, thermal: .nominal)
+      }
       if i >= 9 {
         let host = NSHostingView(
           rootView: Dashboard(s: s).details.background(Color(nsColor: .windowBackgroundColor)))
