@@ -1,64 +1,65 @@
 <p align="center"><img src="Packaging/Bat.png" width="116" alt="Noctra"></p>
 <h1 align="center">Noctra</h1>
-<p align="center"><strong>Работа MacBook с закрытой крышкой</strong></p>
+<p align="center"><strong>Keep your MacBook awake with the lid closed</strong></p>
 <p align="center">
   <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-252338?style=flat-square&logo=apple">
-  <img alt="Apple Silicon и Intel" src="https://img.shields.io/badge/Universal-Apple%20Silicon%20%2B%20Intel-6B49CC?style=flat-square">
+  <img alt="Apple Silicon and Intel" src="https://img.shields.io/badge/Universal-Apple%20Silicon%20%2B%20Intel-6B49CC?style=flat-square">
   <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-native-5282C9?style=flat-square&logo=swift&logoColor=white">
 </p>
-<p align="center"><a href="https://github.com/DenisZhutaev/noctra/releases/tag/v0.6.0"><strong>Скачать 0.6.0</strong></a> · <a href="README.en.md">English</a> · <a href="SECURITY.md">Безопасность</a> · <a href="https://github.com/DenisZhutaev/noctra/issues">Обратная связь</a></p>
+<p align="center"><a href="https://github.com/DenisZhutaev/noctra/releases/tag/v0.6.0"><strong>Download 0.6.0</strong></a> · <a href="README.ru.md">Русский</a> · <a href="SECURITY.md">Security</a> · <a href="https://github.com/DenisZhutaev/noctra/issues">Feedback</a></p>
 
-Пока идёт сборка проекта, загружается большой файл или выполняются тесты, можно закрыть MacBook и оставить его на столе. Noctra управляет сном из строки меню. Выберите время работы, дождитесь звукового сигнала и закройте крышку. Когда вы разблокируете экран, сеанс завершится.
+Let a build, download, or test run finish while your MacBook stays on your desk. Choose a duration from the menu bar, wait for the screen to lock, and close the lid after the tone. Unlocking the screen ends the session.
 
 <p align="center">
-  <img src="docs/ready.png" width="45%" alt="Выбор длительности в светлой теме">
+  <img src="docs/ready-en.png" width="45%" alt="Choose a one-hour session in light mode">
   &nbsp;
-  <img src="docs/active.png" width="45%" alt="Сеанс без таймера в тёмной теме">
+  <img src="docs/active-en.png" width="45%" alt="Elapsed time for a session without a timer in dark mode">
 </p>
 
-## Первый запуск
+## Get started
 
-1. Скачайте **Noctra-0.6.0.zip** со [страницы выпуска](https://github.com/DenisZhutaev/noctra/releases/tag/v0.6.0). Распакуйте архив и перенесите Noctra в «Программы».
-2. Подключите зарядку. Откройте Noctra и нажмите **«Подключить службу»**. Если macOS запросит разрешение, откройте «Системные настройки» → «Основные» → «Объекты входа и расширения» и разрешите Noctra работать в фоне.
-3. Нажмите на летучую мышь в строке меню. Выберите, например, **1 ч** и нажмите **«Включить на 1 час»**. До блокировки есть три секунды на отмену.
-4. **Закройте крышку только после сигнала.** Если его нет, оставьте крышку открытой. Проверьте питание и связь в разделе «Настройки» → «Служба».
+1. Download **[Noctra-0.6.0.zip](https://github.com/DenisZhutaev/noctra/releases/download/v0.6.0/Noctra-0.6.0.zip)**, unzip it, and move Noctra to Applications.
+2. Connect your power adapter and open Noctra. To switch to English, open **Настройки → Язык / Language → English**.
+3. Click **Connect service**. If prompted, go to **System Settings → General → Login Items & Extensions** and allow Noctra to run in the background.
+4. Click the bat in the menu bar. Choose **1 h** and click **Start for 1 hour**. You have three seconds to cancel before the screen locks.
+5. **Wait for the tone before closing the lid.** If you hear nothing, leave the lid open, check the power adapter, and test the connection under **Settings → Service**.
 
 > [!IMPORTANT]
-> Это предварительная сборка без Developer ID и нотариального заверения Apple. macOS может заблокировать запуск. Можно [собрать приложение самостоятельно](#сборка). Не отключайте системную защиту ради установки.
+> This preview uses an ad hoc signature. It has no Developer ID signature or Apple notarization, so macOS may block it. You can [build from source](#build-from-source). Keep macOS security protections enabled.
 
-## Как выбрать режим
+## Choose a session
 
-| Задача | Что выбрать |
+| What you want to do | What to select |
 | --- | --- |
-| Дать загрузке ещё полчаса | **30 мин** в меню |
-| Оставить Mac до утра | **Другие режимы** → время окончания |
-| Дождаться завершения сборки | **Другие режимы** → процесс или PID |
-| Запускать сеанс каждый вечер | Ежедневное расписание с началом и концом |
-| Работать до разблокировки | **∞** без ограничения по времени |
+| Give a download another half hour | **30 min** in the menu |
+| Keep your Mac awake until morning | **More modes** → choose an end time |
+| Wait for a build to finish | **More modes** → select the process or enter its PID |
+| Start a session every evening | Set a daily start and end time |
+| Work until you unlock the screen | **∞** for no timer |
 
-Даже в режиме **∞** действуют ограничения по питанию и нагреву. По умолчанию нужен сетевой адаптер. В разделе **«Защита»** можно разрешить работу от батареи и выбрать порог от 10 до 50 %. При достижении порога на батарее сеанс закончится.
+By default, Noctra requires external power. Under **Protection**, you can allow battery use and choose a cutoff from 10% to 50%. On battery power, the session ends when the charge reaches that threshold. Battery and thermal checks still apply with **∞** selected.
 
 <details>
-<summary><strong>Настройки, датчики и отчёты</strong></summary>
+<summary><strong>Settings, sensors, and session reports</strong></summary>
 
-<p align="center"><img src="docs/settings.png" width="500" alt="Настройки Noctra"></p>
+<p align="center"><img src="docs/settings-en.png" width="500" alt="Noctra settings"></p>
 
-- Включите запуск правой кнопкой мыши, чтобы повторить сеанс с выбранными параметрами.
-- Выведите температуру CPU в строку меню или раскройте показатели под кнопкой запуска. Набор датчиков зависит от модели MacBook.
-- В режиме экономии Noctra реже опрашивает датчики, если предупреждения о температуре отключены.
-- После разблокировки откройте журнал. В нём видны длительность сеанса, изменение заряда и максимальная температура CPU, если датчик доступен.
+- Enable **Right-click to start** to reuse your selected settings.
+- Show CPU temperature in the menu bar or expand the sensor readings below the start button. Available sensors vary by model.
+- **Energy saving** samples sensors less often when temperature alerts are off.
+- Open **History** after unlocking to review session duration, battery change, and peak CPU temperature when available.
 
 </details>
 
-## Перед тем как уйти
+## Before you step away
 
-Оставьте MacBook на твёрдой поверхности с доступом воздуха. Не убирайте работающий ноутбук в сумку. Сначала проверьте короткий сеанс на своей модели. Для версии 0.6.0 проверены запуск службы и интерфейс. Работу с физически закрытой крышкой и восстановление системного сна после сбоя на реальном Mac пока не подтвердили.
+Leave your MacBook on a hard, well-ventilated surface. Keep it out of bags while it is running. Try a short session on your hardware first. The interface and service connection were tested for 0.6.0. Operation with the physical lid closed and recovery after a crash with real sleep settings remain unverified.
 
-[Как работает NoctraGuard, что хранится локально и как удалить приложение](SECURITY.md)
+[How NoctraGuard works, what stays on your Mac, and how to uninstall](SECURITY.md)
 
-## Сборка
+## Build from source
 
-Нужны macOS 14 или новее и Xcode с поддержкой Swift 5.10. Для обычной сборки зависимости из сети не требуются.
+Use macOS 14 or later and Xcode with Swift 5.10 or later. The default build has no external package dependencies.
 
 ```sh
 git clone https://github.com/DenisZhutaev/noctra.git
@@ -67,6 +68,6 @@ swift test
 sh package.sh
 ```
 
-Скрипт собирает приложение и службу для обеих архитектур, проверяет локальную подпись и создаёт архив `Noctra-0.6.0.zip`. Для проверки работы службы установите приложение из этого архива в «Программы».
+The script builds the app and service for Apple silicon and Intel, verifies the local signature, and creates `Noctra-0.6.0.zip`. Install the app from this archive in Applications to test the bundled service.
 
-[История версий](CHANGELOG.md) · [Сообщить об ошибке](https://github.com/DenisZhutaev/noctra/issues/new)
+[Changelog](CHANGELOG.md) · [Report a bug](https://github.com/DenisZhutaev/noctra/issues/new)

@@ -1,13 +1,13 @@
-# История версий
+# Changelog
 
-## 0.6.0 · Сборка 15 · 13 декабря 2026
+## 0.6.0 · Build 15 · December 13, 2026
 
-Первая публичная версия. Для запуска нужна macOS 14 или новее.
+First public preview for macOS 14 and later.
 
-- Меню в светлой и тёмной темах с подсказкой, когда можно закрыть крышку.
-- Таймер, режим без ограничения времени, запуск по расписанию и работа до завершения процесса.
-- Три секунды на отмену автоматической блокировки и запуск правой кнопкой по желанию.
-- Отдельная служба NoctraGuard и проверка связи перед блокировкой.
-- Контроль нагрева, порог заряда для работы от батареи и отчёты о сеансах.
+- Light and dark menu bar views with guidance on when to close the lid.
+- Timed sessions, unlimited sessions, daily schedules, and sessions tied to a process.
+- A three-second countdown before automatic screen locking and optional right-click start.
+- A separate NoctraGuard service that confirms readiness before the screen locks.
+- Thermal monitoring, a configurable battery cutoff, and session reports.
 
-[Установка и ограничения](README.md) · [Служба и данные](SECURITY.md)
+[Setup and limitations](README.md) · [Service and local data](SECURITY.md)

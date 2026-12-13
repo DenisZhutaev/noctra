@@ -1,31 +1,31 @@
-# Служба сна и локальные данные
+# Sleep service and local data
 
-## Зачем нужны права администратора
+## Why Noctra requests administrator approval
 
-NoctraGuard работает как системная служба. После блокировки экрана она временно меняет общий параметр сна через `pmset`. Изменение действует на весь Mac. Не запускайте одновременно несколько приложений для управления сном.
+NoctraGuard runs as a system service. Once the screen locks, it uses `pmset` to temporarily change the system-wide sleep setting. Avoid running multiple sleep control apps at the same time.
 
-Перед автоматической блокировкой Noctra проверяет связь со службой. Компоненты NoctraGuard сверяют подписи друг друга при подключении по XPC. Сборка 0.6.0 использует локальную подпись. При обновлении macOS может повторно запросить разрешение.
+Before automatically locking the screen, Noctra checks that the service responds. The NoctraGuard client and service check each other’s code signatures over XPC. Version 0.6.0 uses an ad hoc signature. macOS may ask you to approve the service again after an update.
 
-## Если приложение перестало отвечать
+## If Noctra stops responding
 
-Служба пытается вернуть исходную настройку при разрыве связи или если пять секунд нет подтверждения от приложения. При запуске служба также проверяет, осталась ли отметка о незавершённом сеансе. Тесты восстановления используют имитацию системного переключателя сна.
+The service tries to restore sleep if the connection drops or the app misses five seconds of check-ins. On startup, the service also checks for an unfinished session. Recovery tests use a simulated sleep switch.
 
-Оставьте Mac открытым. Перезапустите Noctra и проверьте статус службы. В Терминале можно посмотреть текущее значение без изменения настроек.
+Keep the lid open. Restart Noctra and check **Settings → Service**. To inspect the current setting without changing it, run this command in Terminal.
 
 ```sh
 pmset -g | grep SleepDisabled
 ```
 
-Значение `0` означает, что этот параметр разрешает сон. Если после окончания сеанса осталось `1`, проверьте другие приложения управления питанием и следуйте подсказкам Noctra.
+A value of `0` means this setting allows sleep. If it stays at `1` after the session ends, check for other power management apps and follow the recovery instructions in Noctra.
 
-## Данные
+## Local data
 
-Настройки, журнал и последние 50 отчётов хранятся на Mac. В режиме выбора процесса приложение получает имена процессов текущего пользователя и читает аргументы некоторых программ, чтобы распознать поддерживаемые задачи. Командные строки могут содержать конфиденциальные данные.
+Settings, the event log, and the last 50 reports stay on your Mac. When you select a process, Noctra lists process names for the current user and reads command-line arguments for selected programs to identify supported tasks. Arguments may contain sensitive information.
 
-Перед публикацией отчёта об ошибке проверьте журнал и снимки экрана. Уберите имена пользователей, пути, ключи и данные рабочих проектов. Не публикуйте секреты или инструкции по эксплуатации уязвимостей в открытых Issues.
+Review logs and screenshots before sharing them. Remove usernames, paths, credentials, and private project details. Keep secrets and vulnerability exploitation instructions out of public issues.
 
-## Удаление
+## Uninstall
 
-1. Разблокируйте экран и дождитесь завершения сеанса.
-2. В разделе «Настройки» → «Служба» нажмите «Отключить службу».
-3. Выйдите из Noctra и удалите приложение из «Программ». При желании заранее очистите журнал в интерфейсе.
+1. Unlock the screen and wait for the session to end. Clear the history first if you want to remove the reports.
+2. Open **Settings → Service** and disconnect the service.
+3. Quit Noctra and remove it from Applications.
