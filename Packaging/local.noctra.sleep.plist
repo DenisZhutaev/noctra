@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>local.noctra.sleep</string>
+<key>BundleProgram</key><string>Contents/MacOS/Noctra</string>
+<key>ProgramArguments</key><array><string>Noctra</string><string>--sleep-service</string></array>
+<key>MachServices</key><dict><key>local.noctra.sleep</key><true/></dict>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+<key>ProcessType</key><string>Background</string>
+</dict></plist>
