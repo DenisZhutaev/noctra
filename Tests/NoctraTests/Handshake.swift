@@ -11,7 +11,7 @@ private final class FakeEndpoint: NSObject, SleepControl, NSXPCListenerDelegate 
     return true
   }
   func ready(_ reply: @escaping (Bool) -> Void) { reply(true) }
-  func renew(_ minutes: Int, reply: @escaping (Bool) -> Void) { reply(minutes == 60) }
+  func renew(_ minutes: Int, limit: Int, reply: @escaping (Bool) -> Void) { reply(minutes == 60) }
   func end(_ reply: @escaping (Bool) -> Void) { reply(true) }
 }
 final class Handshake: XCTestCase {

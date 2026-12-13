@@ -19,6 +19,18 @@ private final class FakePower: PowerSwitch {
   }
 }
 final class Service: XCTestCase {
+  func testLostMarkerAndClockRollback() {
+    for lost in [false, true] {
+      let p = FakePower()
+      let s = Lease(p)
+      let id = UUID()
+      XCTAssertTrue(s.pulse(id, minutes: 0, now: 10))
+      p.marked = !lost
+      XCTAssertFalse(s.pulse(id, minutes: 0, now: lost ? 11 : 9))
+      XCTAssertEqual(p.flag, "0")
+      XCTAssertFalse(s.pulse(id, minutes: 0, now: 12))
+    }
+  }
   func testTimeoutAndSecondSession() {
     let p = FakePower()
     let id = UUID()
